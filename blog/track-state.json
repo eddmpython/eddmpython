@@ -6,8 +6,8 @@
       "at": "2026-08-26"
     },
     "004-dataframe-libraries/bigframes": {
-      "value": "2.53.0",
-      "at": "2026-11-12"
+      "value": "2.54.0",
+      "at": "2026-12-03"
     },
     "004-dataframe-libraries/cudf": {
       "value": "26.10.2",
