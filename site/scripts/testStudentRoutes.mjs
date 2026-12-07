@@ -89,7 +89,8 @@ try {
   assert.equal((await json('/room/alpha/activity', { kind: 'section', category: '01-start', post: '01-first', section: 1 }, aCookie)).status, 200);
   assert.equal((await request('/room/alpha/activity', { method: 'POST', body: JSON.stringify({ kind: 'lecture' }), headers: { origin: 'https://another.example' } }, aCookie)).status, 403);
   for (const category of ['02-next', '03-free']) await json('/admin/api', { action: 'toggle', slug: 'alpha', category }, admin);
-  assert.equal((await request('/room/alpha/02-next/01-next', {}, aCookie)).status, 303);
+  // nextCategory로 이은 과정도 첫 편은 앞 과정을 마치기 전에 열린다. 순서는 카테고리마다 따로 지킨다.
+  assert.equal((await request('/room/alpha/02-next/01-next', {}, aCookie)).status, 200);
   assert.equal((await request('/room/alpha/03-free/01-free', {}, aCookie)).status, 200);
   const stampBefore = await (await request('/room/alpha/state', {}, aCookie)).text();
   assert.equal((await post(firstPath + '/complete', {}, aCookie)).status, 303);

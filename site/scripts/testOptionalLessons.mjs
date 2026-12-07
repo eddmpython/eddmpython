@@ -34,7 +34,7 @@ try {
   await kv.put('media/' + hiddenMedia, 'unassigned resource');
   await kv.put('version', 'optional-test');
   const admin = cookieOf(await post('/admin/login', { password }));
-  for (const slug of ['alpha', 'beta', 'gamma', 'delta']) {
+  for (const slug of ['alpha', 'beta', 'gamma', 'delta', 'epsilon']) {
     assert.equal((await json('/admin/api', { action: 'create', slug, title: slug, password }, admin)).status, 200);
     await json('/admin/api', { action: 'open', slug, open: true }, admin);
   }
@@ -45,6 +45,7 @@ try {
     beta: [{ category: '01-start', posts: ['01-first'] }],
     gamma: [{ category: '03-extra', posts: ['01-extra'] }],
     delta: [{ category: '01-start', posts: ['01-first', '02-extra', '03-second'] }],
+    epsilon: [{ category: '02-next', posts: ['01-next'] }, { category: '01-start', posts: ['01-first', '03-second'] }],
   };
   for (const room of rooms) {
     assert.equal((await json('/admin/students/api', { action: 'roomCurriculum', roomId: room.id, title: room.title, curriculum: curricula[room.slug] }, admin)).status, 200);
@@ -79,10 +80,10 @@ try {
   assert.equal((await request('/room/beta/media/' + media, {}, bCookie)).status, 404);
   assert.equal((await request('/room/alpha/04-hidden/01-hidden', {}, aCookie)).status, 404);
   assert.equal((await request('/room/alpha/media/' + hiddenMedia, {}, aCookie)).status, 404);
-  for (const path of [second, next]) {
-    assert.equal((await request(path, {}, aCookie)).status, 303);
-    assert.equal((await post(path + '/complete', {}, aCookie)).status, 409);
-  }
+  assert.equal((await request(second, {}, aCookie)).status, 303);
+  assert.equal((await post(second + '/complete', {}, aCookie)).status, 409);
+  // 순서는 카테고리마다 따로 지킨다. 커리큘럼에서 뒤에 놓인 카테고리도 첫 편은 앞 카테고리를 마치기 전에 열린다.
+  assert.equal((await request(next, {}, aCookie)).status, 200);
   assert.equal((await post(extra + '/complete', {}, aCookie)).status, 303);
   assert.match(await (await request('/room/alpha', {}, aCookie)).text(), /필수 학습 완료 0 \/ 3편/);
   assert.match(await (await request('/admin/students/' + alpha.id, {}, admin)).text(), /0 \/ 3편/);
@@ -114,7 +115,17 @@ try {
   assert.match(await (await request('/room/delta', {}, dCookie)).text(), /data-resume href="\/room\/delta\/01-start\/03-second"/);
   assert.equal((await post('/room/delta/01-start/03-second/complete', {}, dCookie)).status, 303);
   assert.match(await (await request('/room/delta', {}, dCookie)).text(), /필수 학습 완료 2 \/ 2편/);
-  console.log('optional lessons: 선택 열람·완료 저장, 필수 진행률·순서, 방과 미디어 접근 경계 확인');
+  // 뒤에 놓인 카테고리도 첫 편은 바로 열리고, 그 카테고리 안에서는 앞 필수 편을 마쳐야 다음 편이 열린다.
+  const eCookie = cookieOf(await post('/room/epsilon/login', { password }));
+  const eIndex = await (await request('/room/epsilon', {}, eCookie)).text();
+  assert.match(eIndex, /<a class="post" href="\/room\/epsilon\/01-start\/01-first">/);
+  assert.match(eIndex, /data-resume href="\/room\/epsilon\/02-next\/01-next"/);
+  assert.equal((await request('/room/epsilon/01-start/01-first', {}, eCookie)).status, 200);
+  assert.equal((await request('/room/epsilon/01-start/03-second', {}, eCookie)).status, 303);
+  assert.equal((await post('/room/epsilon/01-start/03-second/complete', {}, eCookie)).status, 409);
+  assert.equal((await post('/room/epsilon/01-start/01-first/complete', {}, eCookie)).status, 303);
+  assert.equal((await request('/room/epsilon/01-start/03-second', {}, eCookie)).status, 200);
+  console.log('optional lessons: 선택 열람·완료 저장, 필수 진행률·카테고리별 순서, 방과 미디어 접근 경계 확인');
 } finally {
   await mf.dispose();
 }

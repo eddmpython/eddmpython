@@ -1821,18 +1821,11 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
 
   const courseState = cachedCourse ?? await course(env);
   const open = roomCourse(courseState.categories, room);
-  // 카테고리는 독립적으로 시작한다. 명시적으로 이어진 과정만 선수 관계를 따른다.
+  // 순서는 카테고리마다 따로 지킨다. 선수 학습은 같은 카테고리의 앞 필수 편뿐이고, 과정끼리 이은
+  // nextCategory와 방 커리큘럼의 카테고리 순서는 이전·다음 이동에만 쓴다.
   const requiredLessons = (category: CourseCategory, postId: string): string[] => {
     if (category.posts.find(p => p.id === postId)?.optional) return [];
-    const required = category.posts.slice(0, category.posts.findIndex(p => p.id === postId)).filter(p => !p.optional).map(p => `${category.slug}/${p.id}`);
-    const seen = new Set([category.slug]);
-    let previous = open.find(c => c.nextCategory === category.slug);
-    while (previous && !seen.has(previous.slug)) {
-      seen.add(previous.slug);
-      required.push(...previous.posts.filter(p => !p.optional).map(p => `${previous!.slug}/${p.id}`));
-      previous = open.find(c => c.nextCategory === previous!.slug);
-    }
-    return required;
+    return category.posts.slice(0, category.posts.findIndex(p => p.id === postId)).filter(p => !p.optional).map(p => `${category.slug}/${p.id}`);
   };
   const canOpen = (category: CourseCategory, postId: string) => !sequential || requiredLessons(category, postId).every(lesson => completed.has(lesson));
 
