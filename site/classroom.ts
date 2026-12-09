@@ -39,6 +39,7 @@ import { notebookHeadings, notebookMarkup, notebookScript, notebookStyle } from 
 import { notebookSections } from "./notebookSections";
 import { handleNotebook } from "./notebookRoutes";
 import { MASTER_ROOT, MASTER_SLUG, masterGate } from "./master";
+import { STUDY_HOME_SCRIPT, STUDY_LESSON_SCRIPT, STUDY_STYLE, formatMinutes, lessonDock, lessonHeadMeta, lessonMeta, lessonStats } from "./classroomStudy";
 
 
 
@@ -1624,7 +1625,7 @@ function roomPage(
 ): Response {
   return page({
     title,
-    style: CLASSROOM_STYLE + notebookStyle,
+    style: CLASSROOM_STYLE + notebookStyle + STUDY_STYLE,
     inner,
     extraBody: `<div class="zoom" id="zoom"><img alt=""></div><div class="page-loading" data-page-loading role="status" aria-label="페이지 로딩" hidden></div>`,
     script: `${ZOOM_SCRIPT}${ROOM_NAV_SCRIPT}${extraScript}`,
@@ -1915,26 +1916,34 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
     return new Response(bytes, { headers });
   }
 
-  const assigned = open.flatMap(c => c.posts.map(p => ({ lesson: c.slug + "/" + p.id, title: p.title, optional: p.optional, available: canOpen(c, p.id) })));
+  const assigned = open.flatMap(c => c.posts.map((p, j) => ({ lesson: c.slug + "/" + p.id, title: p.title, course: c.title, number: j + 1, optional: p.optional, available: canOpen(c, p.id) })));
   const required = assigned.filter(p => !p.optional);
   const completedCount = required.filter(p => completed.has(p.lesson)).length;
   const progress = (resume: string) => studentEnabled ? `<div class="lesson-progress"><span>${required.length < assigned.length ? "필수 " : ""}학습 완료 ${completedCount} / ${required.length}편</span><progress value="${completedCount}" max="${required.length || 1}" aria-label="완료한 필수 수업"></progress>${resume}</div>` : resume;
   if (parts.length === 1) {
     if (!localAccess && !previewAccess) await recordActivity(env, room, "visit", "수업 목록");
+    // 다음에 볼 편. 필수 편이 먼저이고, 필수를 다 마쳤으면 아직 안 본 선택편, 그것도 없으면 첫 편이다.
+    const upNext = required.find(p => p.available && !completed.has(p.lesson)) ?? assigned.find(p => p.available && !completed.has(p.lesson));
+    const target = upNext ?? assigned[0];
     const cards = open.length
       ? open
           .map((c, i) => {
             const n = c.displayNumber ?? String(i + 1).padStart(2, "0");
+            const mustDo = c.posts.filter(p => !p.optional);
+            const doneCount = mustDo.filter(p => completed.has(`${c.slug}/${p.id}`)).length;
+            const minutes = c.posts.reduce((sum, p) => sum + lessonStats(p).minutes, 0);
             const posts = c.posts
               .map(
                 (p, j) =>
                   `${canOpen(c, p.id) ? `<a class="post" href="${esc(roomRoot)}/${esc(c.slug)}/${esc(p.id)}">` : '<span class="post lesson-locked" aria-disabled="true" title="앞 편의 학습을 완료하면 열립니다">'}<b>${String(
                     j + 1,
-                  ).padStart(2, "0")}</b><span>${esc(p.title)}${p.optional && !p.title.startsWith('(선택)') ? ' <small>(선택)</small>' : ""}</span>${completed.has(`${c.slug}/${p.id}`) ? '<em class="lesson-done" aria-label="학습 완료">✓</em>' : ""}${canOpen(c, p.id) ? "</a>" : "</span>"}`,
+                  ).padStart(2, "0")}</b><span class="post-t">${esc(p.title)}${p.optional && !p.title.startsWith('(선택)') ? ' <small>(선택)</small>' : ""}<i class="post-meta">${esc(lessonMeta(p))}</i></span>${studentEnabled && upNext?.lesson === `${c.slug}/${p.id}` ? '<em class="lesson-next">학습할 차례</em>' : ""}${completed.has(`${c.slug}/${p.id}`) ? '<em class="lesson-done" aria-label="학습 완료">✓</em>' : ""}${canOpen(c, p.id) ? "</a>" : "</span>"}`,
               )
               .join("");
+            const courseProgress = studentEnabled && mustDo.length;
             return `<div class="cat"><div class="cat-h"><span class="cat-n">${esc(n)}</span>
-              <h2>${esc(c.title)}</h2><span class="state on">열림</span></div>
+              <h2>${esc(c.title)}</h2>${courseProgress ? `<span class="cat-progress${doneCount === mustDo.length ? " full" : ""}">${mustDo.length < c.posts.length ? "필수 " : ""}${doneCount} / ${mustDo.length}편 완료</span>` : ""}</div>
+              <p class="cat-meta"><span>${c.posts.length}편 · ${formatMinutes(minutes)}</span>${courseProgress ? `<progress value="${doneCount}" max="${mustDo.length}" aria-label="${esc(c.title)} 완료한 필수 수업"></progress>` : ""}</p>
               ${c.goal ? `<p class="goal">${esc(c.goal)}</p>` : ""}
               ${posts}
             </div>`;
@@ -1942,6 +1951,20 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
           .join("")
       : '<p class="wait">곧 시작합니다. 이 화면을 열어 두시면 됩니다.</p>';
     const total = open.reduce((n, c) => n + c.posts.length, 0);
+    const totalMinutes = open.reduce((n, c) => n + c.posts.reduce((sum, p) => sum + lessonStats(p).minutes, 0), 0);
+    const allDone = required.length > 0 && completedCount === required.length;
+    const startLabel = upNext ? (completedCount ? "이어서 하기" : "학습 시작") : "다시 보기";
+    const studyNext = target
+      ? `<section class="study-next" data-study-next data-next="${esc(roomRoot)}/${esc(target.lesson)}" data-next-label="${startLabel}" aria-label="이어서 학습">
+           <div class="study-next-copy">
+             <p class="study-next-k" data-resume-kind>${upNext ? (allDone ? "선택 학습" : completedCount ? "다음 학습" : "학습 시작") : "모든 수업을 마쳤습니다"}</p>
+             <p class="study-next-t" data-resume-title>${esc(target.course)} · ${target.number}편 ${esc(target.title)}</p>
+             <p class="study-next-s" data-resume-where hidden></p>
+             ${progress("")}
+           </div>
+           <a class="study-next-go" data-resume href="${esc(roomRoot)}/${esc(target.lesson)}">${startLabel}</a>
+         </section>`
+      : progress("");
     return roomPage(
       room.title,
       `${header()}
@@ -1950,11 +1973,11 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
          <h1>${esc(room.title)}</h1>
          <p class="sub">${
            total
-             ? `${open.length}개 과정 ${total}편이 있습니다. ${sequential ? "필수 편을 완료하면 다음 필수 편이 열립니다." : "순서대로 따라오시면 됩니다."}${required.length < assigned.length ? " 선택편은 필수 진도에 포함되지 않으며 언제든 읽을 수 있습니다." : ""}`
+             ? `${open.length}개 과정 ${total}편, 전체 ${formatMinutes(totalMinutes)} 분량입니다. ${sequential ? "필수 편을 완료하면 다음 필수 편이 열립니다." : "순서대로 따라오시면 됩니다."}${required.length < assigned.length ? " 선택편은 필수 진도에 포함되지 않으며 언제든 읽을 수 있습니다." : ""}`
              : "곧 시작합니다. 이 화면을 열어 두고 기다리시면 됩니다."
          }</p>
-       </section>${progress(`<a class="resume-link" data-resume href="${esc(roomRoot)}/${esc(required.find(p => p.available && !completed.has(p.lesson))?.lesson ?? assigned.find(p => p.available && !completed.has(p.lesson))?.lesson ?? assigned[0]?.lesson ?? "")}" ${assigned.length ? "" : "hidden"}>${completedCount ? "이어서 하기" : "학습 시작"}</a>`)}${studentEnabled ? `<p class="wait" style="font-size:.8rem">강의장 접속, 수업 열람과 제출 기록은 강사가 학습 안내에 사용합니다.</p>` : ""}${cards}`,
-      stamp,
+       </section>${studyNext}${studentEnabled ? `<p class="wait" style="font-size:.8rem">강의장 접속, 수업 열람과 제출 기록은 강사가 학습 안내에 사용합니다.</p>` : ""}${cards}`,
+      stamp + STUDY_HOME_SCRIPT,
     );
   }
 
@@ -1997,6 +2020,11 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
           : `<span class="nav-post lesson-locked" aria-disabled="true" title="${esc(p.title)} · 앞 편의 학습을 완료하면 열립니다"><b>${String(i + 1).padStart(2, "0")}</b><span>${esc(p.title)}</span></span>`,
       )
       .join("");
+    const mustDo = category.posts.filter(p => !p.optional);
+    const courseDone = mustDo.filter(p => completed.has(`${category.slug}/${p.id}`)).length;
+    const sideProgress = studentEnabled && mustDo.length
+      ? `<p class="side-progress"><span>${courseDone} / ${mustDo.length}편 완료</span><progress value="${courseDone}" max="${mustDo.length}" aria-label="${esc(category.title)} 완료한 필수 수업"></progress></p>`
+      : "";
 
     // 오른쪽. 절이 스물 몇 개라 목차 없이는 강사가 원하는 자리를 스크롤로 찾아야 한다.
     const toc = headings.length
@@ -2071,18 +2099,27 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
            <p class="sr-only" data-lecture-status aria-live="polite" aria-atomic="true"></p>
          </div>`
       : "";
+    // 좁은 화면의 아래 이동 막대. 순서대로 듣는 수강생이 아직 완료하지 않았으면 다음은 학습 완료 자리로 간다.
+    const dock = lessonDock(
+      prev ? `${roomRoot}/${prevCategory!.slug}/${prev.id}` : null,
+      next && canOpen(nextCategory!, next.id) ? `${roomRoot}/${nextCategory!.slug}/${next.id}` : null,
+      sequential && !completed.has(`${category.slug}/${post.id}`),
+      headings.length,
+    );
 
     return roomPage(
       post.title,
-      `<div class="prog" aria-hidden="true"><i></i></div>
+      `<a class="skip-link" href="#lesson-main">본문 바로가기</a>
+       <div class="prog" aria-hidden="true"><i></i></div>
        ${header()}
        <div class="lay">
          <aside class="side">
            <a class="back" href="${esc(roomRoot)}">← ${esc(room.title)}</a>
            <p class="side-h">${esc(category.title)}</p>
+           ${sideProgress}
            ${nav}
          </aside>
-         <main class="body">
+         <main class="body" id="lesson-main" tabindex="-1">
            <div class="body-top"><div class="body-title">
              <p class="eyebrow">${esc(category.title)} · ${at + 1}편${post.optional ? " · 선택 학습 (필수 진도 제외)" : ""}</p>
              <h1>${esc(post.title)}</h1>
@@ -2091,7 +2128,7 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
                ? `<div class="lecture-entry"><button type="button" class="lecture-open" data-lecture-watch hidden>▶ 영상으로 학습</button><button type="button" class="lecture-open" data-lecture-open><svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" aria-hidden="true"><rect x="3" y="4" width="18" height="13" rx="2"/><path d="m9 21 3-4 3 4M8 9h8M8 12h5"/></svg>강의 모드</button></div>`
                : ""
            }</div>
-           ${progress('<a class="resume-link" data-resume-section hidden>이어서 하기</a>')}
+           ${lessonHeadMeta(post, media.mediaBase, studentEnabled && completed.has(`${category.slug}/${post.id}`))}
            ${post.introVideo ? `<figure class="lesson-video"><video src="${esc(mediaSrc(media.mediaBase, post.introVideo.slice(7)))}"${post.introPoster ? ` poster="${esc(mediaSrc(media.mediaBase, post.introPoster.slice(7)))}"` : ""} controls playsinline preload="metadata" aria-label="${esc(post.title)} 개념 영상"></video></figure>` : ""}
            <p class="sub">${esc(post.summary)}</p>
            <article>${notebookHeadings(html, noteSections)}</article>
@@ -2099,10 +2136,11 @@ export async function handleRoom(request: Request, env: Env, url: URL, ctx?: Exe
            ${foot}
          </main>
          ${headings.length ? notebookMarkup(toc) : toc}
-       </div>${lectureUi}`,
+       </div>${dock}${lectureUi}`,
       stamp
         + (!localAccess && !previewAccess ? `(() => {const seen=new Set();const send=(kind,section)=>fetch(${JSON.stringify(`${roomRoot}/activity`)},{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({kind,section,category:${JSON.stringify(category.slug)},post:${JSON.stringify(post.id)}})});const observer=new IntersectionObserver(entries=>{for(const entry of entries){if(!entry.isIntersecting||seen.has(entry.target.id)||document.hidden)continue;seen.add(entry.target.id);send('section',Number(entry.target.id.slice(1))).catch(()=>{});}},{threshold:.5});document.querySelectorAll('article h2[id^="s"]').forEach(h=>observer.observe(h));document.querySelectorAll('[data-lecture-open],[data-lecture-watch]').forEach(button=>button.addEventListener('click',()=>send('lecture').catch(()=>{})));document.querySelector('[data-lecture-deck]')?.addEventListener('lectureframe',event=>{const section=event.detail.scene+1;const id='s'+section;if(!seen.has(id)){seen.add(id);send('section',section).catch(()=>{});}});})();` : "")
         + TOC_SCRIPT
+        + STUDY_LESSON_SCRIPT
         + (headings.length ? notebookScript({ endpoint: `${roomRoot}/notes`, roomId: room.id, lesson: `${category.slug}/${post.id}`, sections: noteSections, personal: studentEnabled, readOnly: previewAccess || virtual }) : "")
         + COMMAND_SCRIPT
         + (html.includes("data-github-form") ? githubScript : "")
