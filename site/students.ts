@@ -18,12 +18,22 @@ const due = (value: unknown) => value ? date(value) : "기한 미정";
 const datetime = (value: unknown) => value ? new Date(Number(value) + 9 * 3600000).toISOString().slice(0, 16) : "";
 const label = (status: string) => `<span class="badge ${esc(status)}">${esc(statuses[status] ?? status)}</span>`;
 const privateHeaders = { "cache-control": "private, no-store", "x-robots-tag": "noindex, nofollow" };
+/** 운영 화면 4곳(수강자 관리·질문함·과정 소개·강의장 설정)이 같이 쓰는 메뉴. 강의장 설정(admin.ts)도 이것을 쓴다. */
+export const ADMIN_NAV_STYLE = `.admin-nav{display:flex;overflow-x:auto;white-space:nowrap;gap:1.5rem;border-bottom:1px solid var(--eddm-line);margin:1.5rem 0 2rem;padding-bottom:.8rem}.admin-nav a{text-decoration:none;color:var(--eddm-text-muted)}.admin-nav a:hover{color:var(--eddm-ivory)}.admin-nav a[aria-current=page]{color:var(--eddm-accent);font-weight:700}
+@media(max-width:650px){.admin-nav{gap:1rem}}
+`;
+export type AdminTab = "students" | "questions" | "intro" | "settings";
+export function adminNav(tab: AdminTab): string {
+  const current = (name: AdminTab) => name === tab ? ' aria-current="page"' : "";
+  return `<nav class="admin-nav" aria-label="강의 관리 메뉴"><a href="/admin/students"${current("students")}>수강자 관리</a><a href="/admin/students/questions"${current("questions")}>질문함</a><a href="${INTRO_ROOT}"${current("intro")}>과정 소개</a><a href="/admin"${current("settings")}>강의장 설정</a></nav>`;
+}
 export const STUDENT_STYLE = `
 .wrap:has(.students){padding-top:1.5rem}
 .students .topline p{margin:.35rem 0}
 .students .admin-nav{flex-wrap:nowrap;margin:1rem 0;gap:1.2rem}.students .admin-nav a{flex-shrink:0}
 .students .stat progress{max-width:100%}
 .students .progress-list .badge{align-self:start}
+.progress-group{margin-top:2rem}.progress-head{display:flex;align-items:baseline;justify-content:space-between;gap:1rem;flex-wrap:wrap;padding-bottom:.6rem;border-bottom:1px solid var(--eddm-line-strong)}
 @media(max-width:650px){.students .table-wrap:has([data-student]) thead{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}.students .table-wrap:has([data-student]) table,.students .table-wrap:has([data-student]) tbody{display:block}.students tr[data-student]{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1fr);gap:.5rem 1rem;border:1px solid var(--eddm-line);border-radius:.7rem;padding:1rem;margin:.8rem 0}.students tr[data-student][hidden]{display:none}.students tr[data-student] td{border:0;padding:.3rem 0;min-width:0}.students tr[data-student] td:first-child{grid-column:1/-1}.students tr[data-student] td:nth-child(2):before{content:"학습 진행"}.students tr[data-student] td:nth-child(3):before{content:"확인할 일"}.students tr[data-student] td:nth-child(4):before{content:"마지막 활동"}.students tr[data-student] td:before{display:block;color:var(--eddm-text-muted);font-size:.8rem;margin-bottom:.4rem}}
 .wrap.wide {width:min(100% - 3rem,84rem);max-width:none;padding-inline:0}
 .students {padding:2rem 0 5rem;font-size:1rem}.students h1{margin:0;font-size:2.1rem;letter-spacing:-.04em}
@@ -31,8 +41,7 @@ export const STUDENT_STYLE = `
 .students h2{font-size:1.25rem;margin:0 0 1rem}.students h3{margin:0;font-size:1.05rem}
 .students p{line-height:1.7}.students progress{display:block;width:8rem;height:.4rem;margin:.5rem 0;accent-color:var(--eddm-accent)}.progress-list{list-style:none;padding:0;margin:0}.progress-list li{display:grid;grid-template-columns:2rem 1fr auto;gap:1rem;padding:1.2rem 0;border-bottom:1px solid var(--eddm-line)}.progress-list p{margin:.3rem 0}.progress-list .step{color:var(--eddm-accent)}.activity-filter{max-width:15rem;margin-bottom:1rem}.students [aria-busy=true] .message:empty:after{content:"";display:inline-block;width:1rem;height:1rem;border:2px solid var(--eddm-line);border-top-color:var(--eddm-accent);border-radius:50%;animation:student-spin .8s linear infinite}@keyframes student-spin{to{transform:rotate(360deg)}}.muted{color:var(--eddm-text-muted)}.small{font-size:.85rem}.pre{white-space:pre-wrap;overflow-wrap:anywhere}
 .topline,.actions{display:flex;gap:.8rem;align-items:center;justify-content:space-between;flex-wrap:wrap}.actions{justify-content:flex-start}
-.admin-nav{display:flex;overflow-x:auto;white-space:nowrap;gap:1.5rem;border-bottom:1px solid var(--eddm-line);margin:1.5rem 0 2rem;padding-bottom:.8rem}.admin-nav a{text-decoration:none;color:var(--eddm-text-muted)}.admin-nav a[aria-current=page]{color:var(--eddm-accent);font-weight:700}
-.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1.5rem 0}.stat,.panel{border:1px solid var(--eddm-line);border-radius:.85rem;padding:1.3rem;background:var(--eddm-carbon)}.stat b{display:block;font-size:1.7rem;margin-top:.5rem}.stat span{color:var(--eddm-text-muted);font-size:.9rem}
+${ADMIN_NAV_STYLE}.stats{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:1rem;margin:1.5rem 0}.stat,.panel{border:1px solid var(--eddm-line);border-radius:.85rem;padding:1.3rem;background:var(--eddm-carbon)}.stat b{display:block;font-size:1.7rem;margin-top:.5rem}.stat span{color:var(--eddm-text-muted);font-size:.9rem}
 .students input,.students textarea,.students select{width:100%;box-sizing:border-box;padding:.65rem .75rem;background:var(--eddm-carbon);color:var(--eddm-ivory);border:1px solid var(--eddm-line-strong);border-radius:.45rem;font:inherit}.students textarea{min-height:8rem;resize:vertical}.students label{display:grid;gap:.45rem;font-size:.9rem}.form-grid{display:grid;grid-template-columns:1fr 1fr;gap:1rem}.full{grid-column:1/-1}
 .students button,.students .button{padding:.65rem .95rem;border:1px solid var(--eddm-line-strong);border-radius:.5rem;background:var(--eddm-carbon);color:var(--eddm-ivory);font:inherit;cursor:pointer;text-decoration:none;display:inline-block}.students .primary{background:var(--eddm-accent);border-color:var(--eddm-accent);color:var(--eddm-carbon);font-weight:700}.students button:disabled{opacity:.5;cursor:wait}
 .students a{overflow-wrap:anywhere}.students details{margin:1rem 0}.students summary{cursor:pointer;padding:.5rem 0;font-weight:600}.table-wrap{overflow:auto}.students table{width:100%;border-collapse:collapse;text-align:left}.students th{font-size:.8rem;color:var(--eddm-text-muted);font-weight:500}.students th,.students td{padding:1rem .7rem;border-bottom:1px solid var(--eddm-line);vertical-align:top}.students td:first-child,.students th:first-child{padding-left:0}.students td:last-child{padding-right:0}.name{font-weight:700;text-decoration:none}.badge{display:inline-block;border-radius:.35rem;padding:.2rem .5rem;background:var(--eddm-raise);font-size:.8rem;white-space:nowrap}.badge.pending,.badge.revision,.badge.overdue{background:var(--eddm-accent-bg);color:var(--eddm-accent)}
@@ -51,11 +60,9 @@ document.querySelector('[data-activity-filter]')?.addEventListener('change',even
 document.querySelector('[data-search]')?.addEventListener('input',event=>{const term=event.target.value.toLowerCase();document.querySelectorAll('[data-student]').forEach(row=>row.hidden=!row.dataset.student.includes(term));});
 document.querySelector('[data-more]')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const r=await fetch('/admin/students/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'studentEvents',roomId:button.dataset.room,before:Number(button.dataset.before),kind:button.dataset.kind||''})});const data=await r.json();if(!r.ok)throw Error(data.error);document.querySelector('[data-events]').insertAdjacentHTML('beforeend',data.html);button.dataset.before=data.before;button.hidden=!data.more;}catch(error){document.querySelector('#message').textContent=error.message;}finally{button.disabled=false;}});
 `;
-type AdminTab = "students" | "questions" | "intro";
 function adminPage(title: string, body: string, tab: AdminTab = "students", status = 200) {
   const questions = tab === "questions", intro = tab === "intro";
-  const current = (name: AdminTab) => name === tab ? ' aria-current="page"' : "";
-  return page({ title, status, style: STUDENT_STYLE + curriculumStyle + (questions ? notebookAdminStyle : "") + (intro ? INTRO_STYLE : ""), script: script + (questions ? notebookAdminScript : "") + (intro ? INTRO_SCRIPT : ""), wide: true, inner: `${header()}<main class="students"><div class="topline"><h1>${esc(title)}</h1><form method="post" action="/admin/logout"><button>나가기</button></form></div><nav class="admin-nav"><a href="/admin/students"${current("students")}>수강자 관리</a><a href="/admin/students/questions"${current("questions")}>질문함</a><a href="${INTRO_ROOT}"${current("intro")}>과정 소개</a><a href="/admin">강의장 설정</a></nav>${body}</main>` });
+  return page({ title, status, style: STUDENT_STYLE + curriculumStyle + (questions ? notebookAdminStyle : "") + (intro ? INTRO_STYLE : ""), script: script + (questions ? notebookAdminScript : "") + (intro ? INTRO_SCRIPT : ""), wide: true, inner: `${header()}<main class="students"><div class="topline"><h1>${esc(title)}</h1><form method="post" action="/admin/logout"><button>나가기</button></form></div>${adminNav(tab)}${body}</main>` });
 }
 function hidden(name: string, value: string) { return `<input type="hidden" name="${name}" value="${esc(value)}">`; }
 function saveButton(text = "저장") { return `<div class="full actions"><button class="primary">${text}</button><span role="status" class="message" aria-live="polite"></span></div>`; }
@@ -157,17 +164,23 @@ export async function handleStudents(request: Request, env: Env, url: URL): Prom
   let body = "";
   if (tab === "progress") {
     const found = await course(env);
-    const lessons = roomCourse(found.categories, room).flatMap(c => c.posts.map(p => ({ id: c.slug + "/" + p.id, title: p.title, category: c.title, optional: p.optional })));
+    const groups = roomCourse(found.categories, room).map(c => ({ title: c.title, lessons: c.posts.map(p => ({ id: c.slug + "/" + p.id, title: p.title, optional: p.optional })) })).filter(g => g.lessons.length);
+    const lessons = groups.flatMap(g => g.lessons);
     const required = lessons.filter(l => !l.optional);
+    let step = 0;
     const count = required.filter(l => completions.some((c: RecordRow) => c.lesson === l.id)).length;
     const last = events[0];
     body = `<div class="stats"><div class="stat"><span>필수 학습 완료</span><b>${count} / ${required.length}편</b><progress value="${count}" max="${required.length || 1}" aria-label="완료한 필수 수업"></progress></div><div class="stat"><span>마지막 활동</span><p>${date(last?.at)}</p><span>${esc(last?.title ?? "기록 없음")}</span></div><div class="stat"><span>확인할 제출물</span><b>${assignments.filter((a: RecordRow) => !a.archived && submissions.find((u: RecordRow) => u.assignmentId === a.id)?.status === "pending").length}건</b><a href="${root}?tab=work">숙제와 피드백 →</a></div></div>
       <div class="topline"><h2>수업별 진행</h2><a href="${root}?tab=progress">새로고침</a></div><p class="notice">열람은 화면을 확인한 기록입니다. 학습 완료는 수강자가 완료 동작을 실행했을 때 기록됩니다. 시간은 한국 시간입니다.</p>
-      <ol class="progress-list">${lessons.map((l, index) => {
-        const done = completions.find((c: RecordRow) => c.lesson === l.id);
-        const section = reading.find((e: RecordRow) => e.path === l.id || e.path.startsWith(l.id + "#"));
-        return `<li><span class="step">${String(index + 1).padStart(2, "0")}</span><div><strong>${esc(l.title)}${l.optional && !l.title.startsWith("(선택)") ? " (선택)" : ""}</strong><p class="muted small">${esc(l.category)}</p><p class="small">${section ? "최근 열람: " + esc(section.title) + " · " + date(section.at) : "열람 기록 없음"}</p>${done ? `<p class="small">완료: ${date(done.completed)}</p>` : ""}</div><span class="badge">${done ? "학습 완료" : section ? "학습 중" : "시작 전"}</span></li>`;
-      }).join("")}</ol>${lessons.length ? "" : '<p class="empty">배정된 수업이 없습니다. 커리큘럼에서 수업을 선택하세요</p>'}`;
+      ${groups.map(g => {
+        const rows = g.lessons.map(l => {
+          const done = completions.find((c: RecordRow) => c.lesson === l.id);
+          const section = reading.find((e: RecordRow) => e.path === l.id || e.path.startsWith(l.id + "#"));
+          step += 1;
+          return { done, html: `<li><span class="step">${String(step).padStart(2, "0")}</span><div><strong>${esc(l.title)}${l.optional && !l.title.startsWith("(선택)") ? " (선택)" : ""}</strong>${section ? `<p class="small">최근 열람: ${esc(section.title)} · ${date(section.at)}</p>` : ""}${done ? `<p class="small">완료: ${date(done.completed)}</p>` : ""}</div><span class="badge">${done ? "학습 완료" : section ? "학습 중" : "시작 전"}</span></li>` };
+        });
+        return `<section class="progress-group"><div class="progress-head"><h3>${esc(g.title)}</h3><span class="muted small">${rows.filter(r => r.done).length} / ${rows.length}편 완료</span></div><ol class="progress-list">${rows.map(r => r.html).join("")}</ol></section>`;
+      }).join("")}${lessons.length ? "" : '<p class="empty">배정된 수업이 없습니다. 커리큘럼에서 수업을 선택하세요</p>'}`;
   } else if (tab === "curriculum") {
     const found = await course(env);
     body = found.ok ? curriculumEditor(room, found.categories, root) : '<p class="message">교안 목록을 불러오지 못했습니다. 다시 시도해 주세요</p>';

@@ -20,7 +20,7 @@ import { header, page } from "./shell";
 import { DESIGN } from "./src/design";
 import type { Env } from "./env";
 import { taxlyDownload } from "./taxlyDownload";
-import { handleStudents } from "./students";
+import { ADMIN_NAV_STYLE, adminNav, handleStudents } from "./students";
 import { esc } from "./classroom-render";
 
 /** 운영자 쿠키. 수강생 쿠키와 이름도 경로도 겹치지 않는다. */
@@ -72,8 +72,12 @@ const ADMIN_ACTIONS = new Set([
  */
 const ADMIN_STYLE = `
 .adm { --adm-control-h:2.25rem; }
+/* 수강자 관리·질문함·과정 소개와 같은 폭과 메뉴를 써서 메뉴를 옮겨 다녀도 화면이 흔들리지 않는다 */
+.wrap.wide:has(.adm) { width:min(100% - 3rem,84rem); max-width:none; padding-inline:0; }
+.adm .admin-nav { margin:1rem 0 .5rem; gap:1.2rem; font-size:1rem; }
+.adm .cats a, .adm .note a { color:var(--eddm-accent); }
 /* 조종 화면 머리. 현재 화면 이름과 나가기를 같은 줄에 둔다 */
-.adm-top { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin:0 0 2rem; }
+.adm-top { display:flex; align-items:flex-start; justify-content:space-between; gap:1rem; flex-wrap:wrap; margin:0; }
 .adm-top form { margin:0; }
 .adm-top button { padding:.4rem .8rem; font-size:.85rem; border-color:var(--eddm-line-base);
   background:var(--eddm-raise); color:var(--eddm-text-muted); }
@@ -235,7 +239,7 @@ const ADMIN_SCRIPT = `
         '<input type="password" data-pw="' + r.slug + '" placeholder="새 비밀번호" aria-label="새 수강 비밀번호" minlength="4"></label>' +
         '<button data-act="password" data-slug="' + r.slug + '">비밀번호 저장</button></div>' +
         '<section class="cats"><div class="cats-head"><h4>포함할 커리큘럼</h4>' +
-        '<p>체크한 커리큘럼만 강의방에 포함됩니다</p></div>' +
+        (r.curriculum ? "" : '<p>체크한 커리큘럼만 강의방에 포함됩니다</p>') + "</div>" +
         (cats || '<p class="note">교안 카테고리가 없습니다</p>') + "</section>" +
         "</article>";
     }).join("");
@@ -376,15 +380,16 @@ export function googleReady(env: Env): boolean {
 function consolePage(): Response {
   return page({
     title: "강의 관리",
-    style: ADMIN_STYLE,
+    style: ADMIN_STYLE + ADMIN_NAV_STYLE,
     script: ADMIN_SCRIPT,
+    wide: true,
     inner: `${header()}<div class="adm">
   <div class="adm-top">
     <div><h1 class="adm-title">강의 관리</h1><p class="adm-desc">강의방을 만들고 포함할 커리큘럼과 수강생 입장을 관리합니다</p></div>
     <form method="post" action="/admin/logout"><button type="submit">나가기</button></form>
   </div>
 
-  <nav class="row" aria-label="강의 관리 메뉴"><a href="/admin/students">수강자 관리 →</a><span class="note">숙제 · 제출물 · 접속 기록</span></nav>
+  ${adminNav("settings")}
 
   <div class="warn" id="cwarn" hidden>
     <svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M21 8v11a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2V8"/><path d="M2 3h20v5H2z"/><path d="M10 12h4"/></svg>

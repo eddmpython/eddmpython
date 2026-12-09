@@ -117,5 +117,13 @@ document.querySelector('[data-notification-retry]')?.addEventListener('click',as
 });
 document.querySelector('[data-question-search-input]')?.addEventListener('input',event=>{const term=event.target.value.trim().toLowerCase();let count=0;document.querySelectorAll('[data-question-card]').forEach(card=>{card.hidden=!card.dataset.questionSearch.includes(term);if(!card.hidden)count++;});document.querySelector('[data-question-count]').textContent=count+'건의 질문';const empty=document.querySelector('[data-question-empty]');empty.hidden=!!count;if(!count)empty.textContent='검색한 내용과 일치하는 질문이 없습니다.';});
 if(new URL(location.href).searchParams.has('thread')&&matchMedia('(max-width:800px)').matches)document.querySelector('.question-detail')?.scrollIntoView({block:'start'});
+const filters=document.querySelector('.question-filters');
+if(filters){filters.querySelector('button[type=submit]')?.remove();filters.querySelectorAll('select').forEach(select=>{
+ let keyed=false,dirty=false;const go=()=>{dirty=false;filters.requestSubmit();};
+ select.addEventListener('pointerdown',()=>{keyed=false;});
+ select.addEventListener('keydown',event=>{keyed=true;if(event.key==='Enter'){event.preventDefault();go();}});
+ select.addEventListener('change',()=>{if(keyed)dirty=true;else go();});
+ select.addEventListener('blur',()=>{if(dirty)go();});
+});}
 })();
 `;
