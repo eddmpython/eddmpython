@@ -7,6 +7,7 @@ import { curriculumEditor, curriculumStyle, curriculumScript } from "./curriculu
 import { cookie, issueToken } from "./auth";
 import { githubLabels, verifyGithubRepository } from "./studentGithub";
 import { notebookAdminPage, notebookAdminAction, notebookAdminStyle, notebookAdminScript } from "./notebookAdmin";
+import { INTRO_ROOT, INTRO_SCRIPT, INTRO_STYLE, introCategories, introList, introPage } from "./courseIntro";
 
 const methods: Record<string, string> = { any: "글·링크·파일 중 선택", link: "링크 제출", file: "파일 제출", text: "글로 제출" };
 const statuses: Record<string, string> = { pending: "검토 대기", revision: "수정 요청", accepted: "확인 완료" };
@@ -50,8 +51,11 @@ document.querySelector('[data-activity-filter]')?.addEventListener('change',even
 document.querySelector('[data-search]')?.addEventListener('input',event=>{const term=event.target.value.toLowerCase();document.querySelectorAll('[data-student]').forEach(row=>row.hidden=!row.dataset.student.includes(term));});
 document.querySelector('[data-more]')?.addEventListener('click',async event=>{const button=event.currentTarget;button.disabled=true;try{const r=await fetch('/admin/students/api',{method:'POST',headers:{'content-type':'application/json'},body:JSON.stringify({action:'studentEvents',roomId:button.dataset.room,before:Number(button.dataset.before),kind:button.dataset.kind||''})});const data=await r.json();if(!r.ok)throw Error(data.error);document.querySelector('[data-events]').insertAdjacentHTML('beforeend',data.html);button.dataset.before=data.before;button.hidden=!data.more;}catch(error){document.querySelector('#message').textContent=error.message;}finally{button.disabled=false;}});
 `;
-function adminPage(title: string, body: string, questions = false, status = 200) {
-  return page({ title, status, style: STUDENT_STYLE + curriculumStyle + (questions ? notebookAdminStyle : ""), script: script + (questions ? notebookAdminScript : ""), wide: true, inner: `${header()}<main class="students"><div class="topline"><h1>${esc(title)}</h1><form method="post" action="/admin/logout"><button>나가기</button></form></div><nav class="admin-nav"><a href="/admin/students" ${questions ? "" : 'aria-current="page"'}>수강자 관리</a><a href="/admin/students/questions" ${questions ? 'aria-current="page"' : ""}>질문함</a><a href="/admin">강의장 설정</a></nav>${body}</main>` });
+type AdminTab = "students" | "questions" | "intro";
+function adminPage(title: string, body: string, tab: AdminTab = "students", status = 200) {
+  const questions = tab === "questions", intro = tab === "intro";
+  const current = (name: AdminTab) => name === tab ? ' aria-current="page"' : "";
+  return page({ title, status, style: STUDENT_STYLE + curriculumStyle + (questions ? notebookAdminStyle : "") + (intro ? INTRO_STYLE : ""), script: script + (questions ? notebookAdminScript : "") + (intro ? INTRO_SCRIPT : ""), wide: true, inner: `${header()}<main class="students"><div class="topline"><h1>${esc(title)}</h1><form method="post" action="/admin/logout"><button>나가기</button></form></div><nav class="admin-nav"><a href="/admin/students"${current("students")}>수강자 관리</a><a href="/admin/students/questions"${current("questions")}>질문함</a><a href="${INTRO_ROOT}"${current("intro")}>과정 소개</a><a href="/admin">강의장 설정</a></nav>${body}</main>` });
 }
 function hidden(name: string, value: string) { return `<input type="hidden" name="${name}" value="${esc(value)}">`; }
 function saveButton(text = "저장") { return `<div class="full actions"><button class="primary">${text}</button><span role="status" class="message" aria-live="polite"></span></div>`; }
@@ -74,7 +78,15 @@ export async function handleStudents(request: Request, env: Env, url: URL): Prom
     }
     if (parts.length !== 1 || request.method !== "GET") return new Response("not found", { status: 404 });
     const inbox = await notebookAdminPage(env, url, rooms);
-    return adminPage("질문함", inbox.body, true, inbox.status);
+    return adminPage("질문함", inbox.body, "questions", inbox.status);
+  }
+  if (parts[0] === "intro") {
+    if (parts.length > 2 || request.method !== "GET") return new Response("not found", { status: 404 });
+    const categories = introCategories((await course(env)).categories, rooms);
+    if (parts.length === 1) return adminPage("과정 소개", introList(categories), "intro");
+    const category = categories.find(c => c.slug === parts[1]);
+    if (!category) return adminPage("과정 소개", `<a class="backlink" href="${INTRO_ROOT}">← 과정 목록</a><p class="empty">없는 과정입니다.</p>`, "intro", 404);
+    return adminPage("과정 소개", introPage(category), "intro");
   }
   if (parts[0] === "api" && request.method === "POST") {
     if (!sameOrigin(request, url)) return Response.json({ error: "이 화면에서 다시 시도해 주세요" }, { status: 403 });
