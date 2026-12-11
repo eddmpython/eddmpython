@@ -10,8 +10,8 @@
       "at": "2026-12-03"
     },
     "004-dataframe-libraries/cudf": {
-      "value": "26.10.2",
-      "at": "2026-10-22"
+      "value": "26.12.0",
+      "at": "2026-12-11"
     },
     "004-dataframe-libraries/daft": {
       "value": "0.7.26",
